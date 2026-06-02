@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arc DEX</title>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.min.js"></script>
+
+<style>
+body{
+    font-family:Arial,sans-serif;
+    background:#0d1117;
+    color:white;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+}
+
+.dex{
+    width:420px;
+    background:#161b22;
+    padding:25px;
+    border-radius:20px;
+    box-shadow:0 0 30px rgba(0,0,0,.4);
+}
+
+h1{
+    text-align:center;
+}
+
+input,select,button{
+    width:100%;
+    padding:12px;
+    margin-top:10px;
+    border:none;
+    border-radius:10px;
+}
+
+input,select{
+    background:#21262d;
+    color:white;
+}
+
+button{
+    background:#238636;
+    color:white;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+button:hover{
+    opacity:.9;
+}
+
+.info{
+    margin-top:15px;
+    font-size:14px;
+    color:#8b949e;
+}
+</style>
+</head>
+<body>
+
+<div class="dex">
+
+<h1>ARC DEX</h1>
+
+<button onclick="connectWallet()">
+Connect Wallet
+</button>
+
+<div id="wallet" class="info">
+Not connected
+</div>
+
+<input
+id="amountIn"
+type="number"
+placeholder="Amount"
+/>
+
+<select id="tokenIn">
+<option value="USDC">USDC</option>
+<option value="ARC">ARC</option>
+</select>
+
+<select id="tokenOut">
+<option value="ARC">ARC</option>
+<option value="USDC">USDC</option>
+</select>
+
+<button onclick="swapTokens()">
+Swap
+</button>
+
+<div class="info">
+Network: Arc Testnet
+</div>
+
+</div>
+
+<script>
+
+const CHAIN_ID = "0x4CF4B2";
+
+const ARC_NETWORK = {
+  chainId: CHAIN_ID,
+  chainName: "Arc Testnet",
+  nativeCurrency: {
+    name: "USDC",
+    symbol: "USDC",
+    decimals: 6
+  },
+  rpcUrls: [
+    "https://rpc.testnet.arc.network"
+  ],
+  blockExplorerUrls: [
+    "https://testnet.arcscan.app"
+  ]
+};
+
+let provider;
+let signer;
+let userAddress;
+
+/*
+Arc Testnet USDC ERC20 Interface
+*/
+const USDC =
+"0x3600000000000000000000000000000000000000";
+
+/*
+Replace with deployed ARC token
+*/
+const ARC_TOKEN =
+"0xYOUR_ARC_TOKEN";
+
+/*
+Replace with deployed Router
+*/
+const ROUTER_ADDRESS =
+"0xYOUR_ROUTER";
+
+/*
+Minimal router ABI
+*/
+const routerABI = [
+"function swap(address tokenIn,address tokenOut,uint256 amountIn) external"
+];
+
+async function connectWallet(){
+
+    if(!window.ethereum){
+        alert("Install MetaMask");
+        return;
+    }
+
+    provider =
+        new ethers.providers.Web3Provider(window.ethereum);
+
+    await provider.send(
+        "eth_requestAccounts",
+        []
+    );
+
+    try{
+        await window.ethereum.request({
+            method:"wallet_switchEthereumChain",
+            params:[{chainId:CHAIN_ID}]
+        });
+    }catch(e){
+
+        await window.ethereum.request({
+            method:"wallet_addEthereumChain",
+            params:[ARC_NETWORK]
+        });
+
+    }
+
+    signer = provider.getSigner();
+
+    userAddress =
+      await signer.getAddress();
+
+    document.getElementById("wallet")
+      .innerHTML =
+      "Connected: " +
+      userAddress.slice(0,6) +
+      "..." +
+      userAddress.slice(-4);
+}
+
+async function swapTokens(){
+
+    if(!signer){
+        alert("Connect wallet");
+        return;
+    }
+
+    const amount =
+        document.getElementById("amountIn").value;
+
+    const tokenIn =
+        document.getElementById("tokenIn").value;
+
+    const tokenOut =
+        document.getElementById("tokenOut").value;
+
+    const tokenInAddress =
+        tokenIn === "USDC"
+        ? USDC
+        : ARC_TOKEN;
+
+    const tokenOutAddress =
+        tokenOut === "USDC"
+        ? USDC
+        : ARC_TOKEN;
+
+    try{
+
+        const router =
+            new ethers.Contract(
+                ROUTER_ADDRESS,
+                routerABI,
+                signer
+            );
+
+        const tx =
+          await router.swap(
+            tokenInAddress,
+            tokenOutAddress,
+            ethers.utils.parseUnits(
+                amount,
+                6
+            )
+          );
+
+        await tx.wait();
+
+        alert("Swap successful");
+
+    }catch(err){
+
+        console.error(err);
+        alert("Swap failed");
+
+    }
+}
+
+</script>
+
+</body>
+</html>
